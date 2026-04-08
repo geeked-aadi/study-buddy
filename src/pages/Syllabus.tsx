@@ -22,22 +22,50 @@ export default function Syllabus() {
 
   useEffect(() => {
     const load = async () => {
-      const [syllabusData, notesData] = await Promise.all([syllabusApi.getSyllabus(), notesApi.fetchNotes()]);
-      setSubjects(syllabusData.subjects);
-      setNotes(notesData);
-      if (syllabusData.subjects.length > 0) setSelectedSubject(syllabusData.subjects[0]);
-      setLoading(false);
+      try {
+        const [syllabusData, notesData] = await Promise.all([
+          syllabusApi.getSyllabus(),
+          notesApi.fetchNotes(),
+        ]);
+
+        setSubjects(syllabusData.subjects);
+        setNotes(notesData ?? []);
+
+        if (syllabusData.subjects.length > 0) {
+          setSelectedSubject(syllabusData.subjects[0]);
+        }
+      } catch (error) {
+        console.error("Failed to load syllabus page data:", error);
+      } finally {
+        setLoading(false);
+      }
     };
+
     load();
   }, []);
 
+  useEffect(() => {
+    if (!loading && !selectedSubject && subjects.length > 0) {
+      setSelectedSubject(subjects[0]);
+      setSelectedChapter(null);
+    }
+  }, [loading, selectedSubject, subjects]);
+
   const handleUpload = async () => {
     setUploading(true);
-    const fakeFile = new File([""], "syllabus.pdf");
-    const result = await syllabusApi.parse(fakeFile);
-    setSubjects(result.subjects);
-    if (result.subjects.length > 0) setSelectedSubject(result.subjects[0]);
-    setUploading(false);
+    try {
+      const fakeFile = new File([""], "syllabus.pdf");
+      const result = await syllabusApi.parse(fakeFile);
+      setSubjects(result.subjects);
+      if (result.subjects.length > 0) {
+        setSelectedSubject(result.subjects[0]);
+        setSelectedChapter(null);
+      }
+    } catch (error) {
+      console.error("Syllabus upload failed:", error);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const toggleChapter = (id: string) => {
@@ -70,7 +98,22 @@ export default function Syllabus() {
         </TabsList>
 
         <TabsContent value="split">
-          <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
+          {subjects.length === 0 ? (
+            <Card className="border-0 shadow-sm">
+              <CardContent className="space-y-4 p-6 text-center">
+                <BookOpen className="mx-auto h-8 w-8 text-primary" />
+                <h2 className="text-lg font-semibold">No syllabus content yet</h2>
+                <p className="text-sm text-muted-foreground">
+                  Upload your syllabus to explore subjects, chapters and topics.
+                </p>
+                <Button onClick={handleUpload} disabled={uploading} className="mx-auto">
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Upload className="h-4 w-4 mr-1" />}
+                  Upload Syllabus
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
             {/* Subject list */}
             <Card className="border-0 shadow-sm">
               <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground uppercase tracking-wide">Subjects</CardTitle></CardHeader>
@@ -116,6 +159,7 @@ export default function Syllabus() {
               </CardContent>
             </Card>
           </div>
+          )}
         </TabsContent>
 
         <TabsContent value="tree">
